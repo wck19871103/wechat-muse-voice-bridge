@@ -1,0 +1,6 @@
+*.log
+*.wav
+__pycache__/
+# your filled-in copies carry machine-specific endpoint IDs - keep them local
+scripts/audio/set_bridge_defaults.ps1
+scripts/audio/audio_restore.ps1
