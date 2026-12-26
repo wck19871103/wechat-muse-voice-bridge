@@ -9,8 +9,12 @@
 #      HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\{Render,Capture}
 #    or run:  powershell -STA -File set_audio.ps1 list
 # 3. Run it from an interactive (desktop) session, e.g. a scheduled task
-#    with LogonType=Interactive + RunLevel=Highest. An SSH session lives in
-#    session 0 and cannot reliably drive desktop audio/GUI state.
+#    with LogonType=Interactive. Normal privilege is enough here — this
+#    only flips audio defaults. Save one-shot RunLevel=Highest tasks for
+#    installers/updaters that truly need elevation, and keep GUI apps you
+#    drive at LIMITED (an elevated app makes UIPI block synthetic input).
+#    An SSH session lives in session 0 and cannot reliably drive desktop
+#    audio/GUI state.
 
 $WorkDir = 'C:\path\to\workdir'   # folder containing set_audio.ps1
 

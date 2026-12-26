@@ -6,11 +6,15 @@ and for screenshots pulls the JPEG back with scp.
 
 Setup: copy agent.py to a folder on the PC (e.g. C:\\Users\\<you>\\pc-hands),
 run it in the interactive desktop session (Task Scheduler: logon trigger,
-RunLevel Highest). Reach the PC over Tailscale (MagicDNS name or 100.x IP)
-with key-based SSH.
+RunLevel LIMITED). Keep the agent — and every app it drives — at normal
+privilege: if a target app runs elevated, Windows UIPI silently blocks
+synthetic input (clicks land, typed text never arrives). Reach the PC
+through an frp reverse tunnel (frps on a VPS, frpc on the PC; SSH connects
+to the forwarded port) with key-based SSH; Tailscale also works and is
+kept as a backup path.
 
 Configuration via environment:
-  PC_HANDS_HOST       ssh target, e.g. you@your-pc.tailnet-name.ts.net
+  PC_HANDS_HOST       ssh target, e.g. you@<your-vps-ip> (frp) or you@your-pc (Tailscale backup)
   PC_HANDS_KEY        path to the SSH private key (default ~/.ssh/id_ed25519)
   PC_HANDS_REMOTE_DIR remote agent folder, Windows path
                       (default C:\\Users\\<user>\\pc-hands, user taken from HOST)

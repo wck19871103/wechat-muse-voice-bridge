@@ -6,13 +6,13 @@ Most agent setups stop at "the model can chat". This repo documents — as runna
 
 | Layer | What it does | Guide |
 |---|---|---|
-| **1 · Connect** | Tailscale + SSH into the PC, interactive scheduled tasks for anything that needs the desktop session, long-lived process discipline | [skills/01-pc-connection](skills/01-pc-connection/SKILL.md) |
+| **1 · Connect** | frp reverse tunnel + SSH into the PC (Tailscale kept as a backup path), interactive scheduled tasks for anything that needs the desktop session, long-lived process discipline | [skills/01-pc-connection](skills/01-pc-connection/SKILL.md) |
 | **2 · Control** | `pc-hands`: a tiny agent living in the desktop session (file protocol — screenshots, clicks, typing) + the operating discipline for driving WeChat safely | [skills/02-pc-hands-wechat](skills/02-pc-hands-wechat/SKILL.md) |
 | **3 · Voice** | VB-CABLE + Voicemeeter audio bridge: WeChat voice-message bubbles, recording/transcription, and a **live two-way bridge between a WeChat call and a Muse voice session** | [skills/03-voice-and-calls](skills/03-voice-and-calls/SKILL.md) |
 
 ```
-[Agent host] ──Tailscale/SSH──→ [Windows PC · session 0: commands & files]
-                                     │ interactive tasks (/IT, Highest)
+[Agent host] ──frp tunnel / SSH──→ [Windows PC · session 0: commands & files]
+                                     │ interactive tasks (/IT; GUI apps run LIMITED — see lessons)
                                      ▼
                                [Desktop session: pc-hands agent]
                                      │ screenshots / clicks / typing
@@ -28,8 +28,11 @@ Most agent setups stop at "the model can chat". This repo documents — as runna
 ## Highlights / hard-won lessons
 
 - **SSH can't touch the desktop.** Session-0 processes have no windows. Anything GUI — starting apps, focusing windows, changing default audio — must go through an interactive (desktop-session) scheduled task.
+- **Elevated is the wrong default for GUI tasks.** A scheduled task that launches a GUI app (WeChat included) must run at normal privilege (`/RL LIMITED`). If the app runs as administrator, Windows UIPI silently blocks all synthetic input — clicks land, typed text never arrives (this burned a whole evening on 2026-12-20). The only exception: installers/updaters that genuinely need elevation — run those from a one-shot Highest task and delete it right after.
 - **Some windows ignore synthetic clicks entirely.** When both a remote clicker and a highest-privilege clicker fail, switch channels: activate the window and drive it with SendKeys. One task, many channels — use whichever works per step.
 - **"Not found in the UI" ≠ "feature doesn't exist."** Check the app version and the official changelog before concluding. (WeChat PC voice messages existed since 4.1.9 — behind a different button than the dictation mic.)
+- **A proxy TUN can silently stop an app's media downloads.** With Clash TUN mode (gVisor stack) on, WeChat Moments images stopped downloading completely — text kept flowing, zero image files landed — and downloads resumed the moment TUN was switched off (proven 2026-12-25). Production setting: TUN permanently off, system-proxy mode only. Related red lines: never force-kill the proxy core (Clash Verge/mihomo) — it leaves the system proxy/DNS pointing at a dead process; and never remotely disable/enable a NIC or change the default route/DNS unless a tested auto-rollback is armed first and a return path exists that doesn't cross the component you are changing.
+- **A wedged updater can look like an app bug.** WeChat's updater asks for UAC elevation on the secure desktop; with nobody there to click, it sat stuck for days — and that pending update, not the app, was why image downloads had stalled for a week. The fix: start the updater from a one-shot elevated scheduled task and let the app exit normally so it can swap its files. General rule: when a data channel silently stops flowing, root-cause it the same day — first question: *"what changed at the breakpoint?"* (pending updates, version bumps, config changes that day).
 - **One screen, one driver.** Concurrent automations sharing a desktop will type into each other's windows. Serialize screen work; pause watchers before a manual task, restore them after — and read the state back.
 - **The bridge position is call-only.** After a call, restore the real speaker/mic as default devices and verify from the log, or everyday audio vanishes into the virtual cable.
 
@@ -46,8 +49,8 @@ Most agent setups stop at "the model can chat". This repo documents — as runna
 
 ## Requirements
 
-- Windows 10/11 PC: WeChat ≥ 4.1.9, Muse desktop client, Python 3 + Pillow (for the agent)
-- [Tailscale](https://tailscale.com/), Windows OpenSSH Server
+- Windows 10/11 PC: WeChat ≥ 4.1.9 (production currently runs 4.2.2.13), Muse desktop client, Python 3 + Pillow (for the agent)
+- A reverse tunnel for SSH: [frp](https://github.com/fatedier/frp) (frps on a small VPS + frpc on the PC, kept alive by a scheduled task); [Tailscale](https://tailscale.com/) as a backup path; Windows OpenSSH Server
 - [VB-Audio Virtual Cable](https://vb-audio.com/Cable/) + [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm) (free) for layer 3
 - An agent runtime that can SSH, read screenshots, and follow the skills (Muse, or any agent with shell + vision)
 
@@ -57,7 +60,7 @@ Everything here is sanitized: endpoint GUIDs (they're per-machine anyway), usern
 
 ## Verified
 
-Full pipeline tested end-to-end on 2026-12-12 (Windows 11, WeChat 4.2.0.53): remote connection stable, WeChat operated via screenshots/clicks/typing, voice bubble sent and transcribed correctly, and a live WeChat↔Muse voice call completed with two-way real-time audio, confirmed by the caller. Default audio restored and log-verified afterwards.
+The full pipeline runs in daily production (Windows 11, WeChat 4.2.2.13), last re-verified 2026-12-26: the frp/SSH channel drives the PC every day for group watching, a native WeChat voice-message morning greeting (sent daily since 2026-12-23), and Moments reposting; the WeChat↔Muse live voice-call bridge remains up. The original end-to-end test was on 2026-12-12 (WeChat 4.2.0.53): remote connection stable, WeChat operated via screenshots/clicks/typing, voice bubble sent and transcribed correctly, and a live voice call completed with two-way real-time audio, confirmed by the caller, with default audio restored and log-verified afterwards.
 
 ## License
 
